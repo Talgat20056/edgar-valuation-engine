@@ -1,0 +1,23 @@
+# Secrets and personal material
+.env
+private/
+notes/
+
+# Data (raw SEC downloads are cached locally, never committed)
+*.db
+data/raw/
+data/cache/
+
+# Python / tooling
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+.ipynb_checkpoints/
+
+# OS / logs
+.DS_Store
+*.log
