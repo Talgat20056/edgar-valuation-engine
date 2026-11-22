@@ -17,6 +17,9 @@ class LineItem:
     period: str  # "duration" (flow over the fiscal year) | "instant" (balance at year end)
     tags: tuple[str, ...]
     unit: str = "USD"
+    # When one filing reports several of the tags for the same period, take the largest
+    # value instead of the first-listed tag (see revenue).
+    prefer_largest: bool = False
 
 
 LINE_ITEMS: tuple[LineItem, ...] = (
@@ -24,13 +27,16 @@ LINE_ITEMS: tuple[LineItem, ...] = (
     # Revenues is the broadest total. ASC 606 (2018+) moved most filers to
     # RevenueFromContractWithCustomer*, which can exclude non-contract revenue
     # (e.g. leases), so it ranks second. SalesRevenue* are pre-2018 tags.
+    # Filers sometimes tag a partial amount with a broader tag (PG's FY2014 10-K tags
+    # Revenues = $29.4bn next to SalesRevenueNet = $83.1bn). A component is never
+    # larger than total revenue, so within one filing the largest candidate wins.
     LineItem("revenue", "income", "duration", (
         "Revenues",
         "RevenueFromContractWithCustomerExcludingAssessedTax",
         "RevenueFromContractWithCustomerIncludingAssessedTax",
         "SalesRevenueNet",
         "SalesRevenueGoodsNet",
-    )),
+    ), prefer_largest=True),
     LineItem("cost_of_revenue", "income", "duration", (
         "CostOfRevenue",
         "CostOfGoodsAndServicesSold",
@@ -43,17 +49,23 @@ LINE_ITEMS: tuple[LineItem, ...] = (
         "InterestExpense",
         "InterestExpenseNonoperating",
         "InterestExpenseDebt",
+        "InterestAndDebtExpense",
     )),
     LineItem("pretax_income", "income", "duration", (
         "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
         "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
     )),
+    # Some filers (e.g. in some years) tag pretax income only split by geography;
+    # metrics.pretax_income adds the two when the total is missing.
+    LineItem("pretax_domestic", "income", "duration",
+             ("IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic",)),
+    LineItem("pretax_foreign", "income", "duration",
+             ("IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign",)),
     LineItem("income_tax", "income", "duration", ("IncomeTaxExpenseBenefit",)),
-    # NetIncomeLoss is attributable to the parent. ProfitLoss includes
-    # non-controlling interests and is only a fallback.
-    # When ProfitLoss is used, the NCI share is subtracted if tagged
-    # (normalize.adjust_profit_loss_for_nci). Last resort: income available to common
-    # holders (after preferred dividends and participating-security allocations).
+    # NetIncomeLoss is attributable to the parent. ProfitLoss includes non-controlling
+    # interests and is only a fallback; when it is used, the NCI share is subtracted if
+    # tagged (normalize.adjust_profit_loss_for_nci). Last resort: income available to
+    # common holders (after preferred dividends and participating-security allocations).
     LineItem("net_income", "income", "duration", (
         "NetIncomeLoss",
         "ProfitLoss",
@@ -76,11 +88,24 @@ LINE_ITEMS: tuple[LineItem, ...] = (
     LineItem("current_liabilities", "balance", "instant", ("LiabilitiesCurrent",)),
     # Many filers never tag a total-liabilities line; validation handles that case.
     LineItem("total_liabilities", "balance", "instant", ("Liabilities",)),
+    # Debt pieces. metrics.total_debt combines them; see the rules there.
     LineItem("long_term_debt", "balance", "instant", (
         "LongTermDebtNoncurrent",
         "LongTermDebtAndCapitalLeaseObligations",
+        "LongTermNotesPayable",
     )),
-    LineItem("debt_current", "balance", "instant", ("DebtCurrent", "LongTermDebtCurrent")),
+    # Total current debt (short-term borrowings + current portion of long-term debt).
+    LineItem("debt_current", "balance", "instant", ("DebtCurrent",)),
+    LineItem("short_term_borrowings", "balance", "instant",
+             ("ShortTermBorrowings", "CommercialPaper")),
+    LineItem("ltd_current", "balance", "instant", (
+        "LongTermDebtCurrent",
+        "LongTermDebtAndCapitalLeaseObligationsCurrent",
+    )),
+    # From the debt maturity note; a proxy for the current portion when a filer tags
+    # that line with a company-specific tag.
+    LineItem("ltd_due_next_12m", "balance", "instant",
+             ("LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths",)),
     # Redeemable ("mezzanine") equity sits between liabilities and equity.
     # The last two are fallbacks seen in practice: redeemable NCI tagged at its
     # redemption value, and the conversion obligation of convertible notes
@@ -112,12 +137,18 @@ LINE_ITEMS: tuple[LineItem, ...] = (
         "PaymentsToAcquireProductiveAssets",
         "PaymentsToAcquireOtherPropertyPlantAndEquipment",
     )),
+    # Purchases of equipment leased to customers (captive-finance filers). Added to
+    # capex in metrics.free_cash_flow, as Yahoo Finance and most data vendors do.
+    LineItem("capex_leased_equipment", "cashflow", "duration", ("PaymentsToAcquireEquipmentOnLease",)),
+    # If only bare `Depreciation` is tagged, intangible amortization is added
+    # (normalize.adjust_depreciation_for_amortization) so D&A covers both.
     LineItem("depreciation_amortization", "cashflow", "duration", (
         "DepreciationDepletionAndAmortization",
         "DepreciationAndAmortization",
         "DepreciationAmortizationAndAccretionNet",
         "Depreciation",
     )),
+    LineItem("amortization_intangibles", "cashflow", "duration", ("AmortizationOfIntangibleAssets",)),
     LineItem("stock_based_comp", "cashflow", "duration", (
         "ShareBasedCompensation",
         "AllocatedShareBasedCompensationExpense",

@@ -21,3 +21,6 @@ dist/
 # OS / logs
 .DS_Store
 *.log
+
+# Notes for the maintainer
+reports/overnight_summary.md

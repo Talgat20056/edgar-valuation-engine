@@ -14,6 +14,12 @@ UNIQUE_KEYS = {
     "balance_sheet": ["cik", "period_end"],
     "cash_flow": ["cik", "period_end"],
     "bs_validation": ["cik", "period_end"],
+    "metrics": ["cik", "period_end"],
+    "metrics_ttm": ["cik", "period_end"],
+    "ttm": ["cik", "period_end"],
+    "ttm_long": ["cik", "period_end", "item"],
+    "prices": ["ticker", "date"],
+    "comps": ["cik"],
 }
 INDEXES = {"annual_facts": ["cik", "item", "period_end"]}
 

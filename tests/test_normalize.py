@@ -9,6 +9,7 @@ Company 1, calendar fiscal year:
 - Assets: FY2017 = 500 first reported, later restated to 505; FY2018 = 560.
 """
 import pandas as pd
+import pytest
 
 from edgar_engine.normalize import (
     extract_observations, identify_fiscal_periods, normalize_company, select_first_reported,
@@ -140,3 +141,28 @@ def test_profit_loss_fallback_subtracts_nci_share():
     }}}
     inc = normalize_company(facts, cik=3)["income_statement"]
     assert inc.loc[0, "net_income"] == 10335
+
+
+def test_bare_depreciation_gets_intangible_amortization_added():
+    # MSFT FY2026 ($bn): Depreciation 34.3 + AmortizationOfIntangibleAssets 4.7 = 39.0
+    a = dict(accn="M26", filed="2026-07-30", fy=2026)
+    dur = dict(start="2025-07-01", **a)
+    facts = {"facts": {"us-gaap": {
+        "Revenues": {"units": {"USD": [fact(331.8, "2026-06-30", **dur)]}},
+        "Depreciation": {"units": {"USD": [fact(34.3, "2026-06-30", **dur)]}},
+        "AmortizationOfIntangibleAssets": {"units": {"USD": [fact(4.7, "2026-06-30", **dur)]}},
+    }}}
+    cf = normalize_company(facts, cik=4)["cash_flow"]
+    assert cf.loc[0, "depreciation_amortization"] == pytest.approx(39.0)
+
+
+def test_revenue_takes_largest_tag_within_a_filing():
+    # PG FY2014 10-K ($bn): Revenues 29.4 (a partial amount) next to SalesRevenueNet 83.06
+    a = dict(accn="PG14", filed="2014-08-08", fy=2014)
+    dur = dict(start="2013-07-01", **a)
+    facts = {"facts": {"us-gaap": {
+        "Revenues": {"units": {"USD": [fact(29.4, "2014-06-30", **dur)]}},
+        "SalesRevenueNet": {"units": {"USD": [fact(83.06, "2014-06-30", **dur)]}},
+    }}}
+    inc = normalize_company(facts, cik=5)["income_statement"]
+    assert inc.loc[0, "revenue"] == 83.06

@@ -15,6 +15,7 @@ from .db import write_tables
 from .normalize import normalize_company
 from .report import build_report, write_report
 from .sec_client import SECClient
+from .ttm import build_ttm
 from .tickers import lookup, parse_company_tickers
 from .universe import UNIVERSE
 from .validate import DEFAULT_TOLERANCE, validate_balance_sheets
@@ -31,7 +32,9 @@ def run(refresh: bool = False, tolerance: float = DEFAULT_TOLERANCE) -> pd.DataF
         cik, name = lookup(tickers, ticker)
         facts = client.company_facts(cik, refresh=refresh)
         tables = normalize_company(facts, cik)
-        log.info("%-5s CIK %010d  %2d fiscal years", ticker, cik, len(tables["fiscal_periods"]))
+        tables.update(build_ttm(facts, cik, tables))
+        log.info("%-5s CIK %010d  %2d fiscal years, %2d TTM rows", ticker, cik,
+                 len(tables["fiscal_periods"]), int((tables["ttm"]["basis"] == "TTM").sum()))
         companies.append({"cik": cik, "ticker": ticker, "name": name, "sector": sector})
         for key, df in tables.items():
             parts.setdefault(key, []).append(df)

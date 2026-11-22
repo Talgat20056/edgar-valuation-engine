@@ -13,7 +13,7 @@ from datetime import date
 
 import pandas as pd
 
-from .line_items import LINE_ITEMS, LineItem, items_for
+from .line_items import ITEMS_BY_NAME, LINE_ITEMS, LineItem, items_for
 
 ANNUAL_FORMS = ("10-K", "10-K/A")
 # 52/53-week fiscal years run 364 or 371 days; anything outside this band is a
@@ -106,9 +106,13 @@ def select_first_reported(obs: pd.DataFrame, periods: pd.DataFrame) -> pd.DataFr
     keyed = obs.merge(periods[["cik", "period_end", "fiscal_year"]], on=["cik", "period_end"])
     key = ["cik", "period_end", "item"]
 
-    first = (keyed.sort_values(key + ["filed", "tag_rank", "accn"])
+    # Within one filing: highest-priority tag, or the largest value for items marked
+    # prefer_largest.
+    largest = keyed["item"].map(lambda n: ITEMS_BY_NAME[n].prefer_largest)
+    keyed = keyed.assign(pick=keyed["tag_rank"].astype(float).where(~largest, -keyed["value"]))
+    first = (keyed.sort_values(key + ["filed", "pick", "accn"])
              .drop_duplicates(key, keep="first"))
-    latest = (keyed.sort_values(key + ["filed", "tag_rank"], ascending=[True] * 3 + [False, True])
+    latest = (keyed.sort_values(key + ["filed", "pick"], ascending=[True] * 3 + [False, True])
               .drop_duplicates(key, keep="first")
               [key + ["value", "filed", "tag"]]
               .rename(columns={"value": "latest_value", "filed": "latest_filed",
@@ -161,30 +165,42 @@ def derive_parent_equity(selected: pd.DataFrame) -> pd.DataFrame:
     return pd.concat([selected, derived], ignore_index=True)
 
 
+def _combine(selected: pd.DataFrame, item: str, when_tag: str, other_item: str,
+             sign: float, new_tag: str) -> pd.DataFrame:
+    """Where `item` came from `when_tag`, add sign x `other_item` (same company-year),
+    if that other item is tagged. The result is available once both were filed."""
+    key = ["cik", "period_end"]
+    mask = (selected["item"] == item) & (selected["tag"] == when_tag)
+    other = selected[selected["item"] == other_item].set_index(key)
+    if not mask.any() or other.empty:
+        return selected
+    out = selected.copy()
+    idx = out.index[mask]
+    o = other.reindex(pd.MultiIndex.from_frame(out.loc[idx, key]))
+    ok = o["value"].notna().to_numpy()
+    rows, o = idx[ok], o[ok]
+    for col in ("value", "latest_value"):
+        out.loc[rows, col] = out.loc[rows, col].to_numpy() + sign * o[col].to_numpy()
+    for col in ("filed", "latest_filed"):
+        out.loc[rows, col] = [max(a, b) for a, b in zip(out.loc[rows, col], o[col])]
+    out.loc[rows, "tag"] = new_tag
+    out.loc[rows, "latest_tag"] = new_tag
+    return out
+
+
 def adjust_profit_loss_for_nci(selected: pd.DataFrame) -> pd.DataFrame:
     """Where net income fell back to ProfitLoss (includes NCI), subtract the NCI share
     when it is tagged, so net income is attributable to the parent as intended."""
-    key = ["cik", "period_end"]
-    ni_mask = (selected["item"] == "net_income") & (selected["tag"] == "ProfitLoss")
-    nci = selected[selected["item"] == "net_income_nci"].set_index(key)
-    if not ni_mask.any() or nci.empty:
-        return selected
-    out = selected.copy()
-    idx = out.index[ni_mask]
-    keys = pd.MultiIndex.from_frame(out.loc[idx, key])
-    n = nci.reindex(keys)
-    ok = n["value"].notna().to_numpy()
-    rows = idx[ok]
-    n = n[ok]
-    out.loc[rows, "value"] = out.loc[rows, "value"].to_numpy() - n["value"].to_numpy()
-    out.loc[rows, "latest_value"] = (out.loc[rows, "latest_value"].to_numpy()
-                                     - n["latest_value"].to_numpy())
-    out.loc[rows, "filed"] = [max(a, b) for a, b in zip(out.loc[rows, "filed"], n["filed"])]
-    out.loc[rows, "latest_filed"] = [max(a, b) for a, b in
-                                     zip(out.loc[rows, "latest_filed"], n["latest_filed"])]
-    out.loc[rows, "tag"] = "derived: ProfitLoss - NetIncomeLossAttributableToNoncontrollingInterest"
-    out.loc[rows, "latest_tag"] = out.loc[rows, "tag"]
-    return out
+    return _combine(selected, "net_income", "ProfitLoss", "net_income_nci", -1.0,
+                    "derived: ProfitLoss - NetIncomeLossAttributableToNoncontrollingInterest")
+
+
+def adjust_depreciation_for_amortization(selected: pd.DataFrame) -> pd.DataFrame:
+    """Where D&A fell back to bare `Depreciation`, add intangible amortization if tagged
+    separately, so EBITDA adds back both."""
+    return _combine(selected, "depreciation_amortization", "Depreciation",
+                    "amortization_intangibles", 1.0,
+                    "derived: Depreciation + AmortizationOfIntangibleAssets")
 
 
 def to_wide(selected: pd.DataFrame, periods: pd.DataFrame, statement: str) -> pd.DataFrame:
@@ -211,6 +227,7 @@ def normalize_company(facts: dict, cik: int) -> dict[str, pd.DataFrame]:
     periods = identify_fiscal_periods(obs)
     selected = select_first_reported(obs, periods)
     selected = adjust_profit_loss_for_nci(derive_parent_equity(selected))
+    selected = adjust_depreciation_for_amortization(selected)
     return {
         "annual_facts": obs,
         "fiscal_periods": periods,
