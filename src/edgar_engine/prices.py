@@ -113,7 +113,10 @@ def traded_price(close_adj: float, ticker: str, date: str, splits: pd.DataFrame)
 def shares_at(shares: float, shares_date: str, price_date: str, ticker: str,
               splits: pd.DataFrame) -> float:
     """Convert an as-reported share count to the share basis on `price_date`,
-    across true splits only (spin-off adjustments do not change the share count)."""
+    across true splits only (spin-off adjustments do not change the share count).
+    `shares_date` is the date whose basis the count is on: the FILING date of the
+    filing that reports it, because filers restate counts for splits that occur
+    before the filing is issued."""
     s = splits[(splits["ticker"] == ticker) & (splits["kind"] == "split")]
     if shares_date <= price_date:
         between = s[(s["date"] > shares_date) & (s["date"] <= price_date)]

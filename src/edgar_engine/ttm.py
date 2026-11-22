@@ -173,6 +173,9 @@ def ttm_wide(ttm_long: pd.DataFrame) -> pd.DataFrame:
     return meta.join(wide).reset_index()
 
 
+MIN_SHARE_FRACTION = 0.01
+
+
 def extract_cover_shares(facts: dict, cik: int) -> pd.DataFrame:
     """Shares outstanding from filing cover pages, with the date they are stated as of."""
     es = (facts.get("facts", {}).get("dei", {}).get("EntityCommonStockSharesOutstanding", {})
@@ -182,8 +185,14 @@ def extract_cover_shares(facts: dict, cik: int) -> pd.DataFrame:
                        for e in es], columns=["cik", "as_of", "shares", "form", "accn", "filed"])
     # Several entries for one filing (e.g. share classes) cannot be told apart in this
     # API, so such filings are summed.
-    return (df.groupby(["cik", "accn", "as_of", "form", "filed"], as_index=False)["shares"].sum()
-            .sort_values("filed").reset_index(drop=True))
+    df = (df.groupby(["cik", "accn", "as_of", "form", "filed"], as_index=False)["shares"].sum()
+          .sort_values("filed").reset_index(drop=True))
+    # Data-entry errors exist on cover pages (CSX reports 1 share in one 10-Q; several
+    # filers report 0). A count below 1% of the company's median cannot be a split or a
+    # buyback, so it is dropped.
+    if not df.empty:
+        df = df[df["shares"] >= MIN_SHARE_FRACTION * df["shares"].median()].reset_index(drop=True)
+    return df
 
 
 DEBT_ITEMS = ("debt_current", "short_term_borrowings", "ltd_current", "ltd_due_next_12m",

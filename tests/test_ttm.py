@@ -134,3 +134,13 @@ def test_missing_interest_expense_takes_previous_ttm_value():
     assert list(out["depreciation_amortization"]) == [10.0, 11.0, 11.0]
     assert list(out["filled_items"]) == ["", "interest_expense",
                                          "interest_expense depreciation_amortization"]
+
+
+def test_implausible_cover_share_counts_are_dropped():
+    from edgar_engine.ttm import extract_cover_shares
+    entries = [f(1.10e9, "2011-07-01", "A", "2011-07-21", "10-Q"),
+               f(1.0, "2011-04-01", "B", "2011-04-20", "10-Q"),        # CSX's data-entry error
+               f(1.05e9, "2011-09-30", "C", "2011-10-26", "10-Q")]
+    out = extract_cover_shares({"facts": {"dei": {"EntityCommonStockSharesOutstanding":
+                                                  {"units": {"shares": entries}}}}}, cik=1)
+    assert sorted(out["shares"]) == [1.05e9, 1.10e9]

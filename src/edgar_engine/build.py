@@ -17,7 +17,7 @@ from .report import build_report, write_report
 from .sec_client import SECClient
 from .ttm import build_ttm
 from .tickers import lookup, parse_company_tickers
-from .universe import UNIVERSE
+from .universe import CIK_OVERRIDES, UNIVERSE
 from .validate import DEFAULT_TOLERANCE, validate_balance_sheets
 
 log = logging.getLogger("edgar_engine")
@@ -29,8 +29,13 @@ def run(refresh: bool = False, tolerance: float = DEFAULT_TOLERANCE) -> pd.DataF
 
     companies, parts = [], {}
     for ticker, sector in UNIVERSE.items():
-        cik, name = lookup(tickers, ticker)
-        facts = client.company_facts(cik, refresh=refresh)
+        if ticker in CIK_OVERRIDES:
+            cik = CIK_OVERRIDES[ticker]
+            facts = client.company_facts(cik, refresh=refresh)
+            name = facts.get("entityName", ticker)
+        else:
+            cik, name = lookup(tickers, ticker)
+            facts = client.company_facts(cik, refresh=refresh)
         tables = normalize_company(facts, cik)
         tables.update(build_ttm(facts, cik, tables))
         log.info("%-5s CIK %010d  %2d fiscal years, %2d TTM rows", ticker, cik,

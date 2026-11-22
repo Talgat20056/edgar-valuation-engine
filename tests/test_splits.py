@@ -60,23 +60,24 @@ def _local_data():
 
 
 def test_every_split_in_data_is_consistent():
-    """For each true split since 2010: (1) cover-page share counts either side of the
-    ex-date differ by about the split ratio; (2) market value is continuous across the
-    ex-date (day before vs ex-date within 15%, allowing for one day's price move)."""
+    """For each true split since 2010: (1) cover-page share counts from filings filed
+    either side of the ex-date differ by about the split ratio (counts are on the share
+    basis of their filing date); (2) market value is continuous across the ex-date (day
+    before vs ex-date within 15%, allowing for one day's price move)."""
     splits, prices, cover, companies = _local_data()
     cik_of = dict(zip(companies["ticker"], companies["cik"]))
     true = splits[(splits["kind"] == "split") & (splits["date"] >= "2010-01-01")]
     true = true[true["ticker"].isin(cik_of)]
     assert len(true) > 0
     for s in true.itertuples():
-        c = cover[cover["cik"] == cik_of[s.ticker]].sort_values("as_of")
-        before, after = c[c["as_of"] < s.date], c[c["as_of"] >= s.date]
+        c = cover[cover["cik"] == cik_of[s.ticker]].sort_values("filed")
+        before, after = c[c["filed"] < s.date], c[c["filed"] >= s.date]
         if len(before) and len(after):
             ratio = after["shares"].iloc[0] / before["shares"].iloc[-1]
             assert ratio == pytest.approx(s.ratio, rel=0.10), f"{s.ticker} {s.date} shares ratio {ratio:.3f}"
         p = prices[prices["ticker"] == s.ticker].sort_values("date")
         pre, post = p[p["date"] < s.date].iloc[-1], p[p["date"] >= s.date].iloc[0]
-        ref_shares, ref_date = (before["shares"].iloc[-1], before["as_of"].iloc[-1]) if len(before) else (1e9, s.date)
+        ref_shares, ref_date = (before["shares"].iloc[-1], before["filed"].iloc[-1]) if len(before) else (1e9, s.date)
         mv_pre = market_value(pre["close"], pre["date"], ref_shares, ref_date, s.ticker, splits)
         mv_post = market_value(post["close"], post["date"], ref_shares, ref_date, s.ticker, splits)
         assert mv_post / mv_pre == pytest.approx(1.0, abs=0.15), f"{s.ticker} {s.date} market value jump"

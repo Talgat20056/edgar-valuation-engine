@@ -116,6 +116,8 @@ LINE_ITEMS: tuple[LineItem, ...] = (
         "RedeemableNoncontrollingInterestEquityCarryingAmount",
         "TemporaryEquityRedemptionValue",
         "TemporaryEquityValueExcludingAdditionalPaidInCapital",
+        "TemporaryEquityCarryingAmount",  # older (pre-2014 taxonomy) total, e.g. PM
+        "RedeemableNoncontrollingInterestEquityOtherFairValue",  # e.g. GIS redeemable interest
     )),
     # Parent-only equity. If a filer tags only total equity incl. NCI, it is derived
     # as total_equity - noncontrolling_interest (see normalize.derive_parent_equity).

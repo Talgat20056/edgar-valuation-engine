@@ -60,12 +60,16 @@ def latest_public(metrics: pd.DataFrame, as_of: str) -> pd.DataFrame:
 
 
 def shares_on(cover_shares: pd.DataFrame, cik: int, as_of: str) -> tuple[float, str]:
-    """Latest cover-page shares outstanding filed on or before `as_of`."""
+    """Latest cover-page shares outstanding filed on or before `as_of`, with the date
+    whose share basis the count is on: its filing date. Filers restate share counts for
+    splits that happen before a filing is issued (ASC 260), so a count stated "as of" a
+    date before a split but filed after it is already on the post-split basis
+    (verified on SHW, TJX, FCX, NKE and NFLX in tests/test_splits.py)."""
     s = cover_shares[(cover_shares["cik"] == cik) & (cover_shares["filed"] <= as_of)]
     if s.empty:
         return math.nan, ""
     last = s.sort_values(["filed", "as_of"]).iloc[-1]
-    return float(last["shares"]), str(last["as_of"])
+    return float(last["shares"]), str(last["filed"])
 
 
 def _ev_missing_reason(r: dict, mc: float) -> str:
@@ -86,9 +90,10 @@ def build_comps(metrics: pd.DataFrame, companies: pd.DataFrame, prices: pd.DataF
     for r in df.to_dict("records"):
         price, price_date = close_on(prices, r["ticker"], as_of)
         shares, shares_as_of = shares_on(cover_shares, r["cik"], as_of)
-        source = f"cover page {shares_as_of}"
+        source = f"cover page filed {shares_as_of}"
         if not _ok(shares):
-            shares, shares_as_of = r["shares_diluted"], r["period_end"]
+            # statement share counts are on the basis of the filing that reports them
+            shares, shares_as_of = r["shares_diluted"], r["available_date"]
             source = "weighted diluted (no cover-page count)"
         mc = market_value(price, price_date, shares, shares_as_of, r["ticker"], splits)
         ev = enterprise_value(mc, r["total_debt"], r["cash"], r["noncontrolling_interest"])
