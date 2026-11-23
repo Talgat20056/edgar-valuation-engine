@@ -10,8 +10,8 @@ from . import config
 
 REPORT = config.REPORTS_DIR / "gate3_backtest.md"
 VARIANTS = config.REPORTS_DIR / "gate3_variants_log.md"
-# History rewrite before publication: commit recorded in gate3_runs.jsonl -> same tree today.
-REWRITTEN = {"6119f24": "8637c66"}
+# History rewrites: commit recorded in gate3_runs.jsonl -> commit with the same code today.
+REWRITTEN = {"6119f24": "b00d254"}
 
 
 def _pct(x, signed=True) -> str:
@@ -160,7 +160,7 @@ def write_variants_log() -> None:
     used = sorted({r["git_head"] for r in runs} & set(REWRITTEN))
     if used:
         L += ["**Commit hashes.** The Commit column is as recorded at run time. The repository "
-              "history was later rewritten before publication (timestamps set to UTC and Yahoo "
-              "figures removed from the Gate 2 spot-check report); no code changed. Recorded hash "
+              "history was later rewritten (timestamps set to UTC, Yahoo figures removed from the "
+              "Gate 2 spot-check report, a local settings file dropped); no code changed. Recorded hash "
               "→ hash today: " + ", ".join(f"`{h}` → `{REWRITTEN[h]}`" for h in used) + ".", ""]
     VARIANTS.write_text("\n".join(L))

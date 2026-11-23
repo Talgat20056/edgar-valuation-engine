@@ -21,4 +21,4 @@ Every configuration that was run, in order, including reruns after fixes. Built 
 
 Parameters of each configuration are stored in full in `gate3_runs.jsonl`.
 
-**Commit hashes.** The Commit column is as recorded at run time. The repository history was later rewritten before publication (timestamps set to UTC and Yahoo figures removed from the Gate 2 spot-check report); no code changed. Recorded hash → hash today: `6119f24` → `8637c66`.
+**Commit hashes.** The Commit column is as recorded at run time. The repository history was later rewritten (timestamps set to UTC, Yahoo figures removed from the Gate 2 spot-check report, a local settings file dropped); no code changed. Recorded hash → hash today: `6119f24` → `b00d254`.
