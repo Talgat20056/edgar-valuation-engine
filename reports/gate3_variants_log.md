@@ -2,7 +2,7 @@
 
 Every configuration that was run, in order, including reruns after fixes. Built from `gate3_runs.jsonl`. No parameter was changed to improve a result. Three configurations are pre-registered; one sector-neutral variant was added after the first results as an explicitly exploratory check and is never used for the verdict.
 
-| # | Time (UTC) | Commit | Test | Note | Cohorts | Spread | t | Hit rate | 2010–17 spread | 2018–25 spread |
+| # | Time (UTC) | Commit | Test | Note | Cohorts | Spread | t | Hit rate | Spread, cohorts before 2018 | Spread, cohorts from 2018 |
 |---:|---|---|---|---|---:|---:|---:|---:|---:|---:|
 | 1 | 2026-11-22T20:31:50+00:00 | 6119f24 | primary_dcf_annual | first run of the pre-registered design | 13 | -1.3% | -0.37 | 46% | +0.6% | -2.4% |
 | 2 | 2026-11-22T20:31:50+00:00 | 6119f24 | secondary_comps_annual | first run of the pre-registered design | 14 | -10.5% | -1.99 | 21% | -16.8% | -5.8% |
@@ -20,3 +20,5 @@ Every configuration that was run, in order, including reruns after fixes. Built 
 | 14 | 2026-11-22T20:34:40+00:00 | 6119f24 | exploratory_dcf_annual_sector_neutral | fix: rank IC of the sector-neutral variant now uses the sector-relative gap; constant-input Spearman returns n/a | 13 | -3.7% | -1.54 | 23% | -2.8% | -4.4% |
 
 Parameters of each configuration are stored in full in `gate3_runs.jsonl`.
+
+**Commit hashes.** The Commit column is as recorded at run time. The repository history was later rewritten before publication (timestamps set to UTC and Yahoo figures removed from the Gate 2 spot-check report); no code changed. Recorded hash → hash today: `6119f24` → `8637c66`.

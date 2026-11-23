@@ -10,6 +10,8 @@ from . import config
 
 REPORT = config.REPORTS_DIR / "gate3_backtest.md"
 VARIANTS = config.REPORTS_DIR / "gate3_variants_log.md"
+# History rewrite before publication: commit recorded in gate3_runs.jsonl -> same tree today.
+REWRITTEN = {"6119f24": "8637c66"}
 
 
 def _pct(x, signed=True) -> str:
@@ -22,7 +24,23 @@ def _num(x, fmt="{:.2f}") -> str:
     return "n/a" if x is None or not math.isfinite(x) else fmt.format(x)
 
 
-def verdict(s: dict, early: dict, late: dict) -> tuple[bool, str]:
+def span(per: pd.DataFrame, before: str | None = None, from_: str | None = None) -> str:
+    """Years of the cohorts that have a result (portfolio-formation dates), e.g. '2013–2017'.
+    Scheduled dates without a result (too few companies with 3 years of history) are not
+    counted, so every range quoted in the reports is the range the numbers come from."""
+    r = per.loc[per["spread"].notna(), "R"].astype(str) if "spread" in per else pd.Series(dtype=str)
+    if before:
+        r = r[r < before]
+    if from_:
+        r = r[r >= from_]
+    if r.empty:
+        return "n/a"
+    lo, hi = r.min()[:4], r.max()[:4]
+    return lo if lo == hi else f"{lo}–{hi}"
+
+
+def verdict(s: dict, early: dict, late: dict, labels: tuple[str, str] = ("before 2018", "2018 on")
+            ) -> tuple[bool, str]:
     """Pre-registered rule: works only if the spread is positive with t >= 2 and holds
     (positive) in both halves."""
     if not s.get("n_cohorts"):
@@ -30,7 +48,7 @@ def verdict(s: dict, early: dict, late: dict) -> tuple[bool, str]:
     ok = (s["mean_spread"] > 0 and s["t_spread"] >= 2
           and early.get("mean_spread", -1) > 0 and late.get("mean_spread", -1) > 0)
     why = (f"mean spread {_pct(s['mean_spread'])}, t = {_num(s['t_spread'])}; "
-           f"2010–2017 {_pct(early.get('mean_spread'))}, 2018–2025 {_pct(late.get('mean_spread'))}")
+           f"{labels[0]} {_pct(early.get('mean_spread'))}, {labels[1]} {_pct(late.get('mean_spread'))}")
     return ok, why
 
 
@@ -44,28 +62,36 @@ def _summary_row(name: str, s: dict) -> str:
 
 def write_reports(results: list[dict]) -> None:
     primary = results[0]
-    ok, why = verdict(primary["summary"], primary["summary_early"], primary["summary_late"])
+    per = primary["per_cohort"]
+    split = primary["config"].split_date
+    halves = (span(per, before=split), span(per, from_=split))
+    ok, why = verdict(primary["summary"], primary["summary_early"], primary["summary_late"], halves)
     s = primary["summary"]
+    scheduled = primary["config"].rebalance_dates
     L = ["# Gate 3 – Does the valuation gap predict 12-month returns?", "",
          "Design fixed in advance: [gate3_preregistration.md](gate3_preregistration.md). "
          "Every run: [gate3_variants_log.md](gate3_variants_log.md).", "",
          "## Answer", ""]
     L += [f"**{'The signal passes' if ok else 'The signal fails'} the pre-registered test** "
           f"(needs a positive top-minus-bottom spread with t ≥ 2 that holds in both halves): {why}.", "",
-          "Primary test (DCF-implied gap, annual rebalance, 1 July 2010–2025):", "",
+          f"Primary test (DCF-implied gap, rebalanced each 1 July; cohorts with results "
+          f"{span(per)}, out of dates scheduled {str(scheduled[0])[:4]}–{str(scheduled[-1])[:4]}; "
+          f"each held 12 months):", "",
           f"- Top-minus-bottom quintile spread: **{_pct(s.get('mean_spread'))} a year** "
           f"(12-month excess return of the most undervalued fifth minus the most overvalued fifth)",
           f"- t-statistic: **{_num(s.get('t_spread'))}** over {s.get('n_cohorts')} annual cohorts",
           f"- Hit rate: **{_pct(s.get('hit_rate'), False)}** of years had a positive spread", ""]
 
     L += ["## All pre-registered tests", "",
+          "Year ranges are portfolio-formation years of the cohorts that have a result.", "",
           "| Test | Cohorts | Avg companies | Q5 − Q1 spread | t | Hit rate | Rank IC | Q5 stocks beating benchmark |",
           "|---|---:|---:|---:|---:|---:|---:|---:|"]
     for r in results:
         n = r["config"].name + ("" if r["config"].preregistered else " (exploratory, not pre-registered)")
-        L.append(_summary_row(n, r["summary"]))
-        L.append(_summary_row(f"{n}, 2010–2017", r["summary_early"]))
-        L.append(_summary_row(f"{n}, 2018–2025", r["summary_late"]))
+        p, sd = r["per_cohort"], r["config"].split_date
+        L.append(_summary_row(f"{n}, {span(p)}", r["summary"]))
+        L.append(_summary_row(f"{n}, {span(p, before=sd)}", r["summary_early"]))
+        L.append(_summary_row(f"{n}, {span(p, from_=sd)}", r["summary_late"]))
     L += ["", "t-statistics: plain for annual tests; Newey-West (3 lags) for the quarterly test, "
           "whose 12-month returns overlap.", ""]
 
@@ -77,7 +103,6 @@ def write_reports(results: list[dict]) -> None:
         L.append(f"| {r['config'].name} | " + " | ".join(_pct(s2.get(f"q{q}_mean_excess")) for q in range(1, 6)) + " |")
     L.append("")
 
-    per = primary["per_cohort"]
     L += ["## Primary test by cohort", "",
           "| Rebalance | Companies | Universe return | Q1 | Q2 | Q3 | Q4 | Q5 | Q5 − Q1 | Rank IC |",
           "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
@@ -124,7 +149,7 @@ def write_variants_log() -> None:
          "from `gate3_runs.jsonl`. No parameter was changed to improve a result. Three "
          "configurations are pre-registered; one sector-neutral variant was added after "
          "the first results as an explicitly exploratory check and is never used for the verdict.", "",
-         "| # | Time (UTC) | Commit | Test | Note | Cohorts | Spread | t | Hit rate | 2010–17 spread | 2018–25 spread |",
+         "| # | Time (UTC) | Commit | Test | Note | Cohorts | Spread | t | Hit rate | Spread, cohorts before 2018 | Spread, cohorts from 2018 |",
          "|---:|---|---|---|---|---:|---:|---:|---:|---:|---:|"]
     for i, r in enumerate(runs, 1):
         s, e, l = r["summary"], r["summary_early"], r["summary_late"]
@@ -132,4 +157,10 @@ def write_variants_log() -> None:
                  f"{s.get('n_cohorts', 0)} | {_pct(s.get('mean_spread'))} | {_num(s.get('t_spread'))} | "
                  f"{_pct(s.get('hit_rate'), False)} | {_pct(e.get('mean_spread'))} | {_pct(l.get('mean_spread'))} |")
     L += ["", "Parameters of each configuration are stored in full in `gate3_runs.jsonl`.", ""]
+    used = sorted({r["git_head"] for r in runs} & set(REWRITTEN))
+    if used:
+        L += ["**Commit hashes.** The Commit column is as recorded at run time. The repository "
+              "history was later rewritten before publication (timestamps set to UTC and Yahoo "
+              "figures removed from the Gate 2 spot-check report); no code changed. Recorded hash "
+              "→ hash today: " + ", ".join(f"`{h}` → `{REWRITTEN[h]}`" for h in used) + ".", ""]
     VARIANTS.write_text("\n".join(L))

@@ -4,9 +4,9 @@ Design fixed in advance: [gate3_preregistration.md](gate3_preregistration.md). E
 
 ## Answer
 
-**The signal fails the pre-registered test** (needs a positive top-minus-bottom spread with t ≥ 2 that holds in both halves): mean spread -3.3%, t = -1.63; 2010–2017 -2.5%, 2018–2025 -3.9%.
+**The signal fails the pre-registered test** (needs a positive top-minus-bottom spread with t ≥ 2 that holds in both halves): mean spread -3.3%, t = -1.63; 2013–2017 -2.5%, 2018–2025 -3.9%.
 
-Primary test (DCF-implied gap, annual rebalance, 1 July 2010–2025):
+Primary test (DCF-implied gap, rebalanced each 1 July; cohorts with results 2013–2025, out of dates scheduled 2010–2025; each held 12 months):
 
 - Top-minus-bottom quintile spread: **-3.3% a year** (12-month excess return of the most undervalued fifth minus the most overvalued fifth)
 - t-statistic: **-1.63** over 13 annual cohorts
@@ -14,19 +14,21 @@ Primary test (DCF-implied gap, annual rebalance, 1 July 2010–2025):
 
 ## All pre-registered tests
 
+Year ranges are portfolio-formation years of the cohorts that have a result.
+
 | Test | Cohorts | Avg companies | Q5 − Q1 spread | t | Hit rate | Rank IC | Q5 stocks beating benchmark |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| primary_dcf_annual | 13 | 64 | -3.3% | -1.63 | 38% | 0.01 (t 0.31) | 44% |
-| primary_dcf_annual, 2010–2017 | 5 | 58 | -2.5% | -1.08 | 40% | 0.04 (t 1.37) | 47% |
+| primary_dcf_annual, 2013–2025 | 13 | 64 | -3.3% | -1.63 | 38% | 0.01 (t 0.31) | 44% |
+| primary_dcf_annual, 2013–2017 | 5 | 58 | -2.5% | -1.08 | 40% | 0.04 (t 1.37) | 47% |
 | primary_dcf_annual, 2018–2025 | 8 | 67 | -3.9% | -1.24 | 38% | -0.01 (t -0.14) | 43% |
-| secondary_comps_annual | 16 | 64 | -12.0% | -2.55 | 31% | -0.08 (t -1.86) | 41% |
+| secondary_comps_annual, 2010–2025 | 16 | 64 | -12.0% | -2.55 | 31% | -0.08 (t -1.86) | 41% |
 | secondary_comps_annual, 2010–2017 | 8 | 60 | -13.9% | -2.25 | 25% | -0.09 (t -1.48) | 44% |
 | secondary_comps_annual, 2018–2025 | 8 | 69 | -10.1% | -1.35 | 38% | -0.07 (t -1.07) | 38% |
-| robust_dcf_quarterly_ttm | 50 | 53 | -4.3% | -2.28 | 32% | -0.01 (t -0.44) | 41% |
-| robust_dcf_quarterly_ttm, 2010–2017 | 19 | 48 | -5.2% | -1.53 | 32% | -0.01 (t -0.19) | 38% |
+| robust_dcf_quarterly_ttm, 2013–2025 | 50 | 53 | -4.3% | -2.28 | 32% | -0.01 (t -0.44) | 41% |
+| robust_dcf_quarterly_ttm, 2013–2017 | 19 | 48 | -5.2% | -1.53 | 32% | -0.01 (t -0.19) | 38% |
 | robust_dcf_quarterly_ttm, 2018–2025 | 31 | 55 | -3.8% | -1.69 | 32% | -0.01 (t -0.43) | 43% |
-| exploratory_dcf_annual_sector_neutral (exploratory, not pre-registered) | 13 | 64 | -3.7% | -1.54 | 23% | -0.04 (t -1.07) | 47% |
-| exploratory_dcf_annual_sector_neutral (exploratory, not pre-registered), 2010–2017 | 5 | 58 | -2.8% | -1.45 | 20% | -0.04 (t -1.32) | 53% |
+| exploratory_dcf_annual_sector_neutral (exploratory, not pre-registered), 2013–2025 | 13 | 64 | -3.7% | -1.54 | 23% | -0.04 (t -1.07) | 47% |
+| exploratory_dcf_annual_sector_neutral (exploratory, not pre-registered), 2013–2017 | 5 | 58 | -2.8% | -1.45 | 20% | -0.04 (t -1.32) | 53% |
 | exploratory_dcf_annual_sector_neutral (exploratory, not pre-registered), 2018–2025 | 8 | 67 | -4.4% | -1.12 | 25% | -0.04 (t -0.68) | 43% |
 
 t-statistics: plain for annual tests; Newey-West (3 lags) for the quarterly test, whose 12-month returns overlap.

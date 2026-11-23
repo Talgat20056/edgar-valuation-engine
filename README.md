@@ -4,8 +4,9 @@ Does a stock that looks cheap on its own filings go on to beat the market? This
 project builds the numbers from scratch, from SEC filings, for 78 US large caps and
 tests that question with a backtest designed in advance.
 
-**Answer: no.** In 2013–2025 the most "undervalued" fifth of these companies did
-*worse* than the most "overvalued" fifth, by 3.3% a year.
+**Answer: no.** In portfolios formed each July from 2013 to 2025, the most
+"undervalued" fifth of these companies did *worse* than the most "overvalued" fifth,
+by 3.3% a year.
 
 ## Problem
 
@@ -50,10 +51,13 @@ The SEC asks for a contact in the User-Agent. It is read only from the
      fading to 2.5%, and an 8% WACC for every company.
    - **Point in time:** at each rebalance date, only rows public *before* that date
      are used.
-   - **Portfolios:** quintiles every 1 July, 2010–2025, with 12-month returns
-     (dividend-adjusted) measured against the equal-weight universe.
-   - **Robustness:** comps-based gap, quarterly rebalancing on TTM figures, and
-     2010–17 vs 2018–25 halves.
+   - **Portfolios:** quintiles formed every 1 July, with 12-month returns
+     (dividend-adjusted) measured against the equal-weight universe. Dates are
+     scheduled from 2010, but the DCF signal needs 3 years of XBRL history, so the DCF
+     tests have results for 2013–2025; the comps test for 2010–2025. The last cohort's
+     returns run to June 2026. All year ranges below are portfolio-formation years.
+   - **Robustness:** comps-based gap, quarterly rebalancing on TTM figures, and the
+     sample split into cohorts before 2018 and from 2018 on.
    - **Run log:** every run, including reruns after bug fixes, is in
      [reports/gate3_variants_log.md](reports/gate3_variants_log.md).
 
@@ -62,8 +66,8 @@ The SEC asks for a contact in the User-Agent. It is read only from the
 | Test (pre-registered) | Q5 − Q1 spread per year | t-stat | Years with positive spread |
 |---|---:|---:|---:|
 | **DCF-implied gap, annual, 2013–2025 (primary)** | **−3.3%** | **−1.63** | **38%** |
-| EV/EBITDA vs sector peers, annual | −12.0% | −2.55 | 31% |
-| DCF-implied gap, quarterly on TTM | −4.3% | −2.28 (Newey-West) | 32% |
+| EV/EBITDA vs sector peers, annual, 2010–2025 | −12.0% | −2.55 | 31% |
+| DCF-implied gap, quarterly on TTM, 2013–2025 | −4.3% | −2.28 (Newey-West) | 32% |
 
 ![Bar chart of the primary backtest's top-minus-bottom quintile spread for each annual cohort from 2013 to 2025: 5 of 13 years positive, mean −3.3% a year](reports/figures/gate3_spread_by_year.svg)
 
@@ -73,17 +77,20 @@ Three key results:
    t ≥ 2 in both halves of the sample. Instead, the spread is negative: −3.3% a year
    (t −1.63), positive in only 5 of 13 years.
 2. **No version of the signal rescues it.** All three pre-registered tests are
-   negative, as are both halves of the sample (2013–17 −2.5%, 2018–25 −3.9%) and an
-   exploratory within-sector version (−3.7%).
-3. **"Cheap versus peers" was the worst signal of all.** Companies trading at the
+   negative, as are both halves of the sample (2013–2017 −2.5%, 2018–2025 −3.9%) and
+   an exploratory within-sector version (−3.7%).
+3. **The comps result is negative too, but only suggestive.** Companies at the
    biggest EV/EBITDA discount to their sector lagged those at the biggest premium by
-   12.0% a year (t −2.55).
+   12.0% a year, 2010–2025. That is statistically significant at t −2.55, but it is
+   one of several tests run, on a survivorship-biased sample, so it should be read as
+   suggestive, not as a finding.
 
-**Business conclusion.** For US large caps in 2010–2026, a mechanical valuation gap was
-not a buy signal. Looking cheap on a simple DCF, or against sector peers, was if
-anything a warning: the market was pricing in weaker growth or higher risk than the
-model assumed. A tool like this is useful for screening and for explaining what a
-price implies, not as a stand-alone stock-selection rule. Before acting on any
+**Business conclusion.** For US large caps in portfolios formed 2010–2025 (2013–2025
+for the DCF tests), a mechanical valuation gap was not a buy signal. Looking cheap on
+a simple DCF, or against sector peers, was if anything a warning, consistent with the
+market pricing in weaker growth or higher risk than the model assumed. That is an
+interpretation; the backtest did not test it. A tool like this is useful for
+screening and for explaining what a price implies, not as a stand-alone stock-selection rule. Before acting on any
 valuation gap, it should be conditioned on growth, quality and a company-specific
 discount rate, and tested on a universe without survivorship bias.
 
@@ -99,13 +106,14 @@ Full tables: [reports/gate3_backtest.md](reports/gate3_backtest.md).
 - **One discount rate.** An 8% WACC for every company makes the DCF gap close to a
   growth-adjusted FCF yield and tilts the quintiles by sector. The within-sector check
   is also negative, but company-specific risk is not modelled.
-- **Low statistical power.** 13 annual cohorts (2010–2012 lack the 3 years of XBRL
-  history the design requires) and about 13 companies per quintile.
+- **Low statistical power.** 13 annual cohorts for the primary test, 2013–2025 (the
+  2010–2012 dates lack the 3 years of XBRL history the design requires), and about
+  13 companies per quintile.
 - **Strict point-in-time rule drops some data.** "As first reported" excludes items
   first tagged in a later filing. About 2–6 companies per cohort are left out for
   missing debt or cash.
 - **Data gaps.** DE reports long-term debt under a company-specific tag in FY2016 and
-  FY2022+, so its EV is N/A then (reason in `comps.ev_note`). BKNG 2010–12 and PM
+  FY2022+, so its EV is N/A then (reason in `comps.ev_note`). BKNG 2010–2012 and PM
   2012 fail the balance-sheet check by 1.6–5%. XOM uses its predecessor registrant
   (CIK 34088), whose data stops at Q1 2026. HON's cover-page share count halved in
   Q2 2026, so the app flags a share-count mismatch for it.
@@ -145,7 +153,7 @@ PYTHONPATH=src .venv/bin/streamlit run app/streamlit_app.py --server.address 127
 Other commands:
 
 ```bash
-PYTHONPATH=src .venv/bin/pytest                                              # 81 tests
+PYTHONPATH=src .venv/bin/pytest                                              # 86 tests
 ```
 
 ```bash
