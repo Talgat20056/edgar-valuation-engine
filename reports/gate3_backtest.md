@@ -77,7 +77,7 @@ Excess over the equal-weight universe. Q1 = most overvalued, Q5 = most undervalu
 ## Caveats
 
 - **Survivorship bias.** The universe is today's large caps. Companies that shrank, were acquired or failed after 2010 are missing, and every company in the sample survived to 2026. This inflates returns for all quintiles; its effect on the spread is not known in sign.
-- **Small sample.** 16 annual cohorts of about 50–75 companies; quintiles hold roughly 10–15 names, so single stocks move quintile averages.
+- **Small sample.** 13 annual cohorts with results (out of 16 dates; the early ones lack 3 years of XBRL history) of about 64 companies; quintiles hold roughly 10–15 names, so single stocks move quintile averages.
 - **One discount rate for all.** WACC is 8% for every company; no beta or credit spread. The DCF gap is therefore close to a growth-adjusted free-cash-flow yield.
 - **No costs.** Equal-weight, no transaction costs, taxes or shorting costs.
 - **Prices** come from Yahoo Finance (split- and dividend-adjusted closes for returns).

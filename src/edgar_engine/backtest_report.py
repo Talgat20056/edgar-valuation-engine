@@ -103,8 +103,10 @@ def write_reports(results: list[dict]) -> None:
           "were acquired or failed after 2010 are missing, and every company in the sample "
           "survived to 2026. This inflates returns for all quintiles; its effect on the spread "
           "is not known in sign.",
-          "- **Small sample.** 16 annual cohorts of about 50–75 companies; quintiles hold "
-          "roughly 10–15 names, so single stocks move quintile averages.",
+          f"- **Small sample.** {s.get('n_cohorts')} annual cohorts with results (out of "
+          f"{len(primary['config'].rebalance_dates)} dates; the early ones lack 3 years of XBRL "
+          f"history) of about {s.get('avg_companies', 0):.0f} companies; quintiles hold roughly "
+          "10–15 names, so single stocks move quintile averages.",
           "- **One discount rate for all.** WACC is 8% for every company; no beta or credit "
           "spread. The DCF gap is therefore close to a growth-adjusted free-cash-flow yield.",
           "- **No costs.** Equal-weight, no transaction costs, taxes or shorting costs.",

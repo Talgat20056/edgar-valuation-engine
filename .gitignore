@@ -24,3 +24,6 @@ dist/
 
 # Notes for the maintainer
 reports/overnight_summary.md
+
+# Local Streamlit secrets
+.streamlit/secrets.toml

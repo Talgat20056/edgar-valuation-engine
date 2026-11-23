@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 360" width="720" height="360" role="img" aria-labelledby="title desc">
+<title id="title">Primary backtest: Q5 minus Q1 spread by annual cohort</title>
+<desc id="desc">Mean -3.3% a year, t = -1.63, positive in 38% of 13 cohorts. 2013: +2.9%; 2014: -7.7%; 2015: -1.7%; 2016: -7.9%; 2017: +2.0%; 2018: -0.7%; 2019: +1.3%; 2020: -9.4%; 2021: +10.8%; 2022: -16.0%; 2023: -7.0%; 2024: -11.9%; 2025: +2.1%</desc>
+<style>
+.bg{fill:#fcfcfb}.t1{fill:#0b0b0b}.t2{fill:#52514e}.grid{stroke:#e4e3df}.zero{stroke:#52514e}
+.pos{fill:#2a78d6}.neg{fill:#e34948}.mean{stroke:#52514e}
+@media (prefers-color-scheme: dark){
+.bg{fill:#1a1a19}.t1{fill:#f0efec}.t2{fill:#c3c2b7}.grid{stroke:#383835}.zero{stroke:#c3c2b7}
+.pos{fill:#3987e5}.neg{fill:#e66767}.mean{stroke:#c3c2b7}}
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+</style>
+<rect class="bg" width="720" height="360" rx="8"/>
+<text class="t1" x="64" y="28" font-size="16" font-weight="600">Cheap stocks did not beat expensive ones</text>
+<text class="t2" x="64" y="50" font-size="13">12-month excess return of the most undervalued fifth (DCF gap) minus the most overvalued fifth, by 1 July cohort</text>
+<line class="grid" x1="64" x2="696" y1="312.0" y2="312.0" stroke-width="1"/>
+<text class="t2" x="56" y="316.0" font-size="11" text-anchor="end">-20%</text>
+<line class="grid" x1="64" x2="696" y1="277.7" y2="277.7" stroke-width="1"/>
+<text class="t2" x="56" y="281.7" font-size="11" text-anchor="end">-15%</text>
+<line class="grid" x1="64" x2="696" y1="243.4" y2="243.4" stroke-width="1"/>
+<text class="t2" x="56" y="247.4" font-size="11" text-anchor="end">-10%</text>
+<line class="grid" x1="64" x2="696" y1="209.1" y2="209.1" stroke-width="1"/>
+<text class="t2" x="56" y="213.1" font-size="11" text-anchor="end">-5%</text>
+<line class="zero" x1="64" x2="696" y1="174.9" y2="174.9" stroke-width="1"/>
+<text class="t2" x="56" y="178.9" font-size="11" text-anchor="end">0%</text>
+<line class="grid" x1="64" x2="696" y1="140.6" y2="140.6" stroke-width="1"/>
+<text class="t2" x="56" y="144.6" font-size="11" text-anchor="end">+5%</text>
+<line class="grid" x1="64" x2="696" y1="106.3" y2="106.3" stroke-width="1"/>
+<text class="t2" x="56" y="110.3" font-size="11" text-anchor="end">+10%</text>
+<line class="grid" x1="64" x2="696" y1="72.0" y2="72.0" stroke-width="1"/>
+<text class="t2" x="56" y="76.0" font-size="11" text-anchor="end">+15%</text>
+<path class="pos" d="M73.2,174.9V159.0Q73.2,155.0 77.2,155.0H99.4Q103.4,155.0 103.4,159.0V174.9Z"><title>2013: +2.9%</title></path>
+<text class="t2" x="88.3" y="330" font-size="11" text-anchor="middle">2013</text>
+<path class="neg" d="M121.9,174.9V223.8Q121.9,227.8 125.9,227.8H148.0Q152.0,227.8 152.0,223.8V174.9Z"><title>2014: -7.7%</title></path>
+<text class="t2" x="136.9" y="330" font-size="11" text-anchor="middle">2014</text>
+<path class="neg" d="M170.5,174.9V182.7Q170.5,186.7 174.5,186.7H196.6Q200.6,186.7 200.6,182.7V174.9Z"><title>2015: -1.7%</title></path>
+<text class="t2" x="185.5" y="330" font-size="11" text-anchor="middle">2015</text>
+<path class="neg" d="M219.1,174.9V224.7Q219.1,228.7 223.1,228.7H245.2Q249.2,228.7 249.2,224.7V174.9Z"><title>2016: -7.9%</title></path>
+<text class="t2" x="234.2" y="330" font-size="11" text-anchor="middle">2016</text>
+<path class="pos" d="M267.7,174.9V165.3Q267.7,161.3 271.7,161.3H293.8Q297.8,161.3 297.8,165.3V174.9Z"><title>2017: +2.0%</title></path>
+<text class="t2" x="282.8" y="330" font-size="11" text-anchor="middle">2017</text>
+<path class="neg" d="M316.3,174.9V175.9Q316.3,179.9 320.3,179.9H342.5Q346.5,179.9 346.5,175.9V174.9Z"><title>2018: -0.7%</title></path>
+<text class="t2" x="331.4" y="330" font-size="11" text-anchor="middle">2018</text>
+<path class="pos" d="M364.9,174.9V170.1Q364.9,166.1 368.9,166.1H391.1Q395.1,166.1 395.1,170.1V174.9Z"><title>2019: +1.3%</title></path>
+<text class="t2" x="380.0" y="330" font-size="11" text-anchor="middle">2019</text>
+<path class="neg" d="M413.5,174.9V235.6Q413.5,239.6 417.5,239.6H439.7Q443.7,239.6 443.7,235.6V174.9Z"><title>2020: -9.4%</title></path>
+<text class="t2" x="428.6" y="330" font-size="11" text-anchor="middle">2020</text>
+<path class="pos" d="M462.2,174.9V104.7Q462.2,100.7 466.2,100.7H488.3Q492.3,100.7 492.3,104.7V174.9Z"><title>2021: +10.8%</title></path>
+<text class="t2" x="477.2" y="330" font-size="11" text-anchor="middle">2021</text>
+<path class="neg" d="M510.8,174.9V280.7Q510.8,284.7 514.8,284.7H536.9Q540.9,284.7 540.9,280.7V174.9Z"><title>2022: -16.0%</title></path>
+<text class="t2" x="525.8" y="330" font-size="11" text-anchor="middle">2022</text>
+<path class="neg" d="M559.4,174.9V218.8Q559.4,222.8 563.4,222.8H585.5Q589.5,222.8 589.5,218.8V174.9Z"><title>2023: -7.0%</title></path>
+<text class="t2" x="574.5" y="330" font-size="11" text-anchor="middle">2023</text>
+<path class="neg" d="M608.0,174.9V252.6Q608.0,256.6 612.0,256.6H634.1Q638.1,256.6 638.1,252.6V174.9Z"><title>2024: -11.9%</title></path>
+<text class="t2" x="623.1" y="330" font-size="11" text-anchor="middle">2024</text>
+<path class="pos" d="M656.6,174.9V164.2Q656.6,160.2 660.6,160.2H682.8Q686.8,160.2 686.8,164.2V174.9Z"><title>2025: +2.1%</title></path>
+<text class="t2" x="671.7" y="330" font-size="11" text-anchor="middle">2025</text>
+<line class="mean" x1="64" x2="696" y1="197.7" y2="197.7" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text class="t1" x="696" y="350" font-size="12" text-anchor="end">Dashed line: mean -3.3% a year · t = -1.63 · positive in 38% of years</text>
+</svg>

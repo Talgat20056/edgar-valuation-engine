@@ -1,128 +1,182 @@
 # EDGAR Valuation Engine
 
-Pulls annual (10-K) and quarterly (10-Q) statements for 78 US large caps from SEC
-EDGAR XBRL, stores them in SQLite, computes DuPont, ROIC, free cash flow, sector comps
-and a simple DCF, and tests whether the valuation gap predicts 12-month forward returns.
+Does a stock that looks cheap on its own filings go on to beat the market? This
+project builds the numbers from scratch, from SEC filings, for 78 US large caps and
+tests that question with a backtest designed in advance.
 
-**Status:** Gate 3 (backtest) done.
+**Answer: no.** In 2013–2025 the most "undervalued" fifth of these companies did
+*worse* than the most "overvalued" fifth, by 3.3% a year.
 
-## Result
+## Problem
 
-**No. The valuation gap did not predict 12-month returns in this universe, and the
-pre-registered test fails.** Buying the most "undervalued" fifth of companies and avoiding
-the most "overvalued" fifth would have lost money relative to the reverse:
+Valuation screens ("trades below its DCF value", "cheap versus peers") are a common
+starting point for stock selection. The question is whether the gap between a simple
+model value and the market price carries information about the next 12 months'
+return, once three common mistakes are avoided:
+
+- **Look-ahead:** only figures that were public on each date may be used.
+- **Restated data:** values must be as first reported, not as later revised.
+- **Tuning after the fact:** parameters are fixed before any result is seen.
+
+## Data
+
+| Source | Used for | Licence and handling |
+|---|---|---|
+| [SEC EDGAR XBRL APIs](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) (`companyfacts`, `company_tickers.json`) | Income statement, balance sheet and cash flow from every 10-K and 10-Q, 2009–2026 | Public information ([SEC website policies](https://www.sec.gov/privacy)). Requests capped at 8/s, below the SEC's [fair-access limit](https://www.sec.gov/os/accessing-edgar-data) of 10/s; raw JSON cached in `data/raw/` and not committed. |
+| Yahoo Finance via [yfinance](https://github.com/ranaroussi/yfinance) (Apache-2.0 library) | Daily prices, splits, and a 5-company spot check | Yahoo's terms restrict redistribution, so prices are cached in `data/cache/` (git-ignored) and no Yahoo figures are committed. |
+
+The SEC asks for a contact in the User-Agent. It is read only from the
+`SEC_USER_AGENT` environment variable (a local `.env` file) and never logged.
+
+## Method
+
+1. **Ingest and normalize (Gate 1).** Each line item is mapped from a priority list of
+   XBRL tags with fallbacks (for example, parent equity = total equity − NCI where only
+   the total is tagged). Every value keeps the `filed` date of the filing it came from,
+   and values are kept **as first reported**. Check: assets = liabilities + equity
+   within 0.5% for 1,293 of 1,297 company-years.
+2. **Metrics (Gate 2).** DuPont (net margin × asset turnover × equity multiplier),
+   ROIC, free cash flow (cash from operations − capex), margins and growth, both
+   annual and trailing twelve months (TTM) built from 10-Qs. Comps (EV/EBITDA, P/E,
+   EV/Sales vs the sector median, excluding the company itself) use market values from
+   traded prices × share counts adjusted for true splits only. Every metric has a
+   hand-checked unit test. Spot check: 36 of 55 figures for 5 companies match Yahoo
+   Finance exactly; every gap is traced to a definition difference
+   ([reports/gate2_spotcheck.md](reports/gate2_spotcheck.md)).
+3. **Backtest (Gate 3).** The design was
+   [pre-registered](reports/gate3_preregistration.md) before any result was computed:
+   - **Signal:** valuation gap = DCF-implied equity / market value − 1. The DCF uses a
+     3-year average FCF, growth from the 3-year revenue CAGR (clipped to −5%…+15%)
+     fading to 2.5%, and an 8% WACC for every company.
+   - **Point in time:** at each rebalance date, only rows public *before* that date
+     are used.
+   - **Portfolios:** quintiles every 1 July, 2010–2025, with 12-month returns
+     (dividend-adjusted) measured against the equal-weight universe.
+   - **Robustness:** comps-based gap, quarterly rebalancing on TTM figures, and
+     2010–17 vs 2018–25 halves.
+   - **Run log:** every run, including reruns after bug fixes, is in
+     [reports/gate3_variants_log.md](reports/gate3_variants_log.md).
+
+## Results
 
 | Test (pre-registered) | Q5 − Q1 spread per year | t-stat | Years with positive spread |
 |---|---:|---:|---:|
-| DCF-implied gap, annual, 2013–2025 (primary) | −3.3% | −1.63 | 38% |
-| EV/EBITDA vs sector peers, annual, 2010–2025 | −12.0% | −2.55 | 31% |
-| DCF-implied gap, quarterly on TTM, 2010–2025 | −4.3% | −2.28 (Newey-West) | 32% |
+| **DCF-implied gap, annual, 2013–2025 (primary)** | **−3.3%** | **−1.63** | **38%** |
+| EV/EBITDA vs sector peers, annual | −12.0% | −2.55 | 31% |
+| DCF-implied gap, quarterly on TTM | −4.3% | −2.28 (Newey-West) | 32% |
 
-The negative sign holds in both halves of the sample and within sectors (an exploratory,
-not pre-registered, check). Full results: [reports/gate3_backtest.md](reports/gate3_backtest.md);
-design fixed in advance: [reports/gate3_preregistration.md](reports/gate3_preregistration.md);
-every run, including reruns after fixes: [reports/gate3_variants_log.md](reports/gate3_variants_log.md).
+![Bar chart of the primary backtest's top-minus-bottom quintile spread for each annual cohort from 2013 to 2025: 5 of 13 years positive, mean −3.3% a year](reports/figures/gate3_spread_by_year.svg)
 
-**Business conclusion.** For US large caps in 2010–2026, a mechanical valuation gap
-(a simple FCF DCF with one discount rate, or "cheap versus sector peers") was not a
-buy signal; looking cheap was, if anything, a warning that the market expected weaker
-growth or higher risk than the model assumed. The engine is useful for screening and
-for explaining what a price implies, not as a standalone stock-selection rule. Before
-trusting any valuation signal, it should be conditioned on growth, quality and
-company-specific risk (discount rate), and tested on a survivorship-free universe.
+Three key results:
 
-## Setup
+1. **The signal fails the pre-registered test.** It needed a positive spread with
+   t ≥ 2 in both halves of the sample. Instead, the spread is negative: −3.3% a year
+   (t −1.63), positive in only 5 of 13 years.
+2. **No version of the signal rescues it.** All three pre-registered tests are
+   negative, as are both halves of the sample (2013–17 −2.5%, 2018–25 −3.9%) and an
+   exploratory within-sector version (−3.7%).
+3. **"Cheap versus peers" was the worst signal of all.** Companies trading at the
+   biggest EV/EBITDA discount to their sector lagged those at the biggest premium by
+   12.0% a year (t −2.55).
+
+**Business conclusion.** For US large caps in 2010–2026, a mechanical valuation gap was
+not a buy signal. Looking cheap on a simple DCF, or against sector peers, was if
+anything a warning: the market was pricing in weaker growth or higher risk than the
+model assumed. A tool like this is useful for screening and for explaining what a
+price implies, not as a stand-alone stock-selection rule. Before acting on any
+valuation gap, it should be conditioned on growth, quality and a company-specific
+discount rate, and tested on a universe without survivorship bias.
+
+Full tables: [reports/gate3_backtest.md](reports/gate3_backtest.md).
+
+## Limitations
+
+- **Survivorship bias.** The 78 companies were chosen in 2026 from today's large
+  caps (`src/edgar_engine/universe.py`; no banks, insurers or utilities). Companies
+  that shrank, were acquired or failed after 2010 are missing. This raises returns
+  for every quintile; its effect on the spread is unknown in sign. A fix needs
+  historical index membership, which SEC data does not provide.
+- **One discount rate.** An 8% WACC for every company makes the DCF gap close to a
+  growth-adjusted FCF yield and tilts the quintiles by sector. The within-sector check
+  is also negative, but company-specific risk is not modelled.
+- **Low statistical power.** 13 annual cohorts (2010–2012 lack the 3 years of XBRL
+  history the design requires) and about 13 companies per quintile.
+- **Strict point-in-time rule drops some data.** "As first reported" excludes items
+  first tagged in a later filing. About 2–6 companies per cohort are left out for
+  missing debt or cash.
+- **Data gaps.** DE reports long-term debt under a company-specific tag in FY2016 and
+  FY2022+, so its EV is N/A then (reason in `comps.ev_note`). BKNG 2010–12 and PM
+  2012 fail the balance-sheet check by 1.6–5%. XOM uses its predecessor registrant
+  (CIK 34088), whose data stops at Q1 2026. HON's cover-page share count halved in
+  Q2 2026, so the app flags a share-count mismatch for it.
+- **TTM timing.** A TTM row exists only once its 10-Q is filed, so it can lag data
+  vendors that use earnings press releases. For example, NVDA's TTM stops at the
+  quarter ending July 2026.
+- **No trading costs, taxes or shorting costs**; equal-weight portfolios.
+
+## How to run
+
+Requires Python 3.11+.
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-.venv/bin/pip install -e .
 cp .env.example .env   # then put your own name and contact email in SEC_USER_AGENT
 ```
 
-## Run
+Build the database (`data/edgar.db`, git-ignored; first run downloads and caches about
+80 SEC files and Yahoo prices):
 
 ```bash
-.venv/bin/python -m edgar_engine.build      # fetch (cached), normalize, validate
-.venv/bin/pytest
+PYTHONPATH=src .venv/bin/python -m edgar_engine.build         # Gate 1: fetch, normalize, validate
 ```
-
-If `import edgar_engine` fails after the editable install (on macOS, Python 3.13+
-skips `.pth` files that carry the "hidden" file flag), prefix the command with
-`PYTHONPATH=src`.
-
-Gate 2:
 
 ```bash
-.venv/bin/python -m edgar_engine.build_gate2   # metrics, prices, comps -> SQLite
-.venv/bin/python -m edgar_engine.spotcheck     # compare 5 companies with Yahoo Finance
-.venv/bin/python -m edgar_engine.dcf --ticker KO --growth 0.04,0.04,0.04,0.03,0.03 \
-    --wacc 0.08 --terminal-growth 0.025        # every DCF input is required
+PYTHONPATH=src .venv/bin/python -m edgar_engine.build_gate2   # Gate 2: metrics, TTM, prices, comps
 ```
 
-Gate 3:
+Run the app (company selector, 3-statement view, DCF with adjustable inputs, comps
+table, backtest charts):
 
 ```bash
-.venv/bin/python -m edgar_engine.backtest --note "why this run"   # every run is logged
+PYTHONPATH=src .venv/bin/streamlit run app/streamlit_app.py --server.address 127.0.0.1
 ```
 
-Outputs:
-- `data/edgar.db` – SQLite database (git-ignored; rebuild it locally): annual statements,
-  trailing-twelve-month statements built from 10-Qs (`ttm`), cover-page share counts,
-  `metrics` (annual) and `metrics_ttm` (DuPont, ROIC, FCF, margins, growth), `prices`,
-  and `comps` (EV/EBITDA, P/E, EV/Sales on TTM figures vs sector peers)
-- `reports/gate1_validation.md` and `.csv` – Assets = Liabilities + Equity check
-- `reports/gate2_spotcheck.md` – my metrics vs Yahoo Finance for 5 companies (my figures
-  and the gaps only; Yahoo's figures are not redistributed)
-- `reports/gate3_*.md` – pre-registration, backtest results, log of every run
+Other commands:
 
-## Data
+```bash
+PYTHONPATH=src .venv/bin/pytest                                              # 81 tests
+```
 
-- Source: [SEC EDGAR XBRL APIs](https://www.sec.gov/search-filings/edgar-application-programming-interfaces)
-  (`company_tickers.json`, `companyfacts`). SEC filings are public information; see the
-  SEC's [website policies](https://www.sec.gov/privacy) and
-  [fair access guidance](https://www.sec.gov/os/accessing-edgar-data).
-- Requests are limited to 8 per second (SEC cap: 10) and every raw response is cached
-  under `data/raw/`, which is not committed.
-- Prices and the spot-check comparison come from Yahoo Finance via the unofficial
-  [yfinance](https://github.com/ranaroussi/yfinance) library (Apache-2.0). Yahoo's terms
-  restrict redistribution of its data, so prices are cached under `data/cache/`
-  (git-ignored) and not committed.
-- Trailing-twelve-month figures: last fiscal year + current year-to-date − prior-year
-  year-to-date, all from filings; each TTM row is dated by the 10-Q that completes it.
-  This is deliberate: a TTM row exists only once its 10-Q is public, so there is no
-  look-ahead. For example, NVDA's TTM in the November 2026 comps stops at the quarter
-  ending July 2026, because its October-quarter 10-Q had not been filed by the
-  valuation date (data vendors already include those earnings from the press release).
-- Market values and per-share figures: Yahoo's `close` is split-adjusted to today's
-  share basis. Market value at any date = the price actually traded that day x the
-  as-reported share count converted across true splits; spin-off price adjustments in
-  Yahoo's split list are undone for prices but never applied to share counts. All
-  multiples are built from totals (P/E = market value / net income), so splits and
-  share-count changes cannot mix per-share bases. `tests/test_splits.py` checks every
-  split in the data.
-- Known gap: DE reports long-term debt only under a company-specific XBRL tag in
-  FY2016 and FY2022 onward, which the companyfacts API does not include. Its EV and EV
-  multiples are N/A in those periods (with the reason in `comps.ev_note`).
-- Each value keeps the `filed` date of the filing it came from, so later analysis can use
-  only information that was public on a given date.
+```bash
+PYTHONPATH=src .venv/bin/python -m edgar_engine.backtest --note "why this run"   # logged to reports/
+```
 
-## Universe and survivorship bias
+```bash
+PYTHONPATH=src .venv/bin/python -m edgar_engine.readme_chart                 # redraws the chart above
+```
 
-78 large caps in 8 sectors (`src/edgar_engine/universe.py`); banks, insurers and
-utilities are excluded because free cash flow and EV are not meaningful for them.
-The list was chosen in 2026 from companies that are large today. That is
-**survivorship bias**: companies that shrank, were acquired or failed after 2010 are
-absent, and every company in the sample survived and stayed large. It raises the
-returns of all quintiles, and its effect on the spread between them is unknown in
-sign. Some histories are shorter because of corporate changes (GOOGL from 2015, MDT
-from 2015, DIS from 2019, ABBV from 2013); XOM uses its predecessor registrant
-(CIK 34088) because its ticker moved to a new holding company in 2026.
+```bash
+PYTHONPATH=src .venv/bin/python -m edgar_engine.dcf --ticker KO --growth 0.04,0.04,0.04,0.03,0.03 --wacc 0.08 --terminal-growth 0.025
+```
 
-Balance-sheet check across all 1,297 company-years: 4 failures (BKNG 2010–2012,
-PM 2012), where the gap is in a line tagged with a company-specific XBRL tag.
+`PYTHONPATH=src` is used instead of `pip install -e .` because, on macOS, Python 3.13+
+skips `.pth` files that carry the "hidden" file flag, which breaks editable installs
+in some setups. The app and the README chart recompute the logged backtest
+configurations and refuse to show or write a result that differs from the last
+logged run.
+
+## Repository layout
+
+```
+src/edgar_engine/   ingestion (sec_client, normalize, ttm), metrics, dcf, comps,
+                    backtest, app_data (app queries), readme_chart
+app/                Streamlit app
+tests/              unit tests with hand-checked examples
+reports/            validation, spot check, pre-registration, backtest results, run log
+```
 
 ## Disclaimer
 
 Independent analysis using public data. Not affiliated with or endorsed by any of the
-companies named in this repository. Not investment advice.
+companies named in this repository, the SEC or Yahoo. Not investment advice.
