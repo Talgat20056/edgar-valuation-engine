@@ -31,6 +31,52 @@ The SEC asks for a contact in the User-Agent. It is read only from the
 
 ## Method
 
+```mermaid
+flowchart TD
+    subgraph SRC["Public data"]
+        SEC["SEC EDGAR XBRL<br/>companyfacts · company_tickers"]
+        YF["Yahoo Finance via yfinance<br/>prices · splits"]
+    end
+
+    subgraph G1["Gate 1: ingest and normalize"]
+        CL["sec_client.py<br/>rate-limited, cached"]
+        NORM["normalize.py + ttm.py<br/>XBRL tags → line items, as first reported"]
+        VAL["validate.py<br/>assets = liabilities + equity"]
+    end
+
+    DB[("SQLite<br/>data/edgar.db")]
+
+    subgraph G2["Gate 2: metrics"]
+        MET["metrics.py<br/>DuPont · ROIC · FCF · TTM"]
+        COMPS["comps.py<br/>EV/EBITDA · P/E vs sector"]
+        SPOT["spotcheck.py<br/>vs Yahoo, 5 companies"]
+    end
+
+    subgraph G3["Gate 3: pre-registered backtest"]
+        DCF["dcf.py<br/>5-year FCF DCF"]
+        BT["backtest.py<br/>point-in-time quintiles"]
+        LOG[("gate3_runs.jsonl<br/>every run logged")]
+    end
+
+    subgraph OUT["Outputs"]
+        REP["reports/<br/>validation · spot check · backtest"]
+        APP["Streamlit app"]
+        FIG["README chart"]
+    end
+
+    SEC --> CL --> NORM --> DB
+    NORM --> VAL --> REP
+    YF --> COMPS
+    YF --> BT
+    DB --> MET --> COMPS --> DB
+    MET --> SPOT --> REP
+    DB --> BT
+    DCF --> BT --> LOG --> REP
+    LOG --> FIG
+    DB --> APP
+    LOG --> APP
+```
+
 1. **Ingest and normalize (Gate 1).** Each line item is mapped from a priority list of
    XBRL tags with fallbacks (for example, parent equity = total equity − NCI where only
    the total is tagged). Every value keeps the `filed` date of the filing it came from,
